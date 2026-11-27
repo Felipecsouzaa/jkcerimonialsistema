@@ -16,10 +16,11 @@ const PUBLIC_PREFIXES = [
   "/privacidade",
   "/api/public/",
   "/offline",
-  "/dev/",
 ];
 
 function isPublic(pathname: string) {
+  // Kit de componentes: livre só no computador (npm run dev).
+  if (process.env.NODE_ENV !== "production" && pathname.startsWith("/dev/")) return true;
   return PUBLIC_PREFIXES.some((p) => pathname === p.replace(/\/$/, "") || pathname.startsWith(p));
 }
 

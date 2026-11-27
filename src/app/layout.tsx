@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import { ServiceWorker } from "@/components/pwa/service-worker";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -44,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${montserrat.variable} ${cormorant.variable} h-full`}>
       <body className="min-h-full">
-        {children}
+        <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
       </body>
     </html>
