@@ -1,0 +1,51 @@
+/* =========================================================
+   TOKENS — JK Cerimonial & Assessoria
+   Direção "editorial clara": papel off-white + verde da logo
+   (#0D2E1E, medido no arquivo oficial) + verdes do TerraSprint.
+   Os nomes são os mesmos usados em hero-preview.html.
+========================================================= */
+:root{
+  /* papel */
+  --paper:#F7F7F4; --paper-2:#EFEEE8; --paper-3:#E4E2D9;
+
+  /* verde da logo */
+  --jk-green:#0D2E1E;                 /* títulos, texto forte, botão principal, logo */
+  --jk-green-hover:#123A27;           /* hover do botão principal (vem do hero) */
+  --jk-green-soft:rgba(13,46,30,.78); /* rótulos, texto secundário */
+  --ink-soft:#3E4A43;                 /* corpo de texto longo */
+  --ink-mute:#5F6963;                 /* legendas (era #7A837D: 3,6:1, abaixo do AA; agora 5,3:1 no papel) */
+  --line:rgba(13,46,30,.14);          /* linhas finas e bordas sobre papel */
+
+  /* verdes do TerraSprint (design cores) */
+  --forest:#3F7D53;                   /* acento: <em> dos títulos, ícones, pontos, números */
+  --forest-deep:#2F6844;              /* eyebrows e links */
+  --sage:#A9C9A4;                     /* texto e ícones sobre verde escuro */
+  --olive:#6B8F47;                    /* detalhe raro, tags */
+  --pine-1:#2F4A3A; --pine-2:#16251C; /* gradiente de seções escuras */
+  --pine-panel:#1F3326;               /* footer, seção do mimo */
+  --pine-grad:linear-gradient(180deg,var(--pine-1) 0%,var(--pine-2) 70%);
+  --green-tint:rgba(63,125,83,.08); --green-edge:rgba(63,125,83,.18);
+  --green-glow:rgba(13,46,30,.28);
+
+  /* detalhe nobre opcional: só linhas finas e "luzes de varal" */
+  --champagne:#E6D6B6;
+
+  /* tipografia */
+  --font-display:'Cormorant Garamond',Georgia,serif;
+  --font-ui:'Montserrat',system-ui,sans-serif;
+
+  /* curvas */
+  --ease:cubic-bezier(0.33,1,0.68,1);
+  --ease-out:cubic-bezier(0.16,1,0.3,1);
+
+  /* layout */
+  --container:1240px;
+  --wide:1500px;
+  --gutter:32px;
+  --pad-section:clamp(90px,12vw,160px);
+  --nav-h:84px;
+}
+
+@media (max-width:560px){
+  :root{ --gutter:20px; --nav-h:64px; }
+}

@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* =========================================================
+   JK Gestão — tokens (os mesmos do site, ../site/css/tokens.css)
+   Linguagem de aplicativo: formal, enxuto, sem efeitos decorativos.
+========================================================= */
+@theme {
+  /* papel */
+  --color-paper: #f7f7f4;
+  --color-paper-2: #efeee8;
+  --color-paper-3: #e4e2d9;
+
+  /* verde da logo */
+  --color-jk: #0d2e1e;
+  --color-jk-hover: #123a27;
+  --color-ink: #0d2e1e;
+  --color-ink-soft: #3e4a43;
+  --color-ink-mute: #5f6963; /* 5,3:1 no papel (AA) */
+
+  /* acentos */
+  --color-forest: #3f7d53;
+  --color-forest-deep: #2f6844;
+  --color-sage: #a9c9a4;
+  --color-pine: #16251c;
+  --color-pine-panel: #1f3326;
+  --color-champagne: #e6d6b6;
+
+  /* status: sempre com ícone ou texto, nunca só a cor */
+  --color-ok: #3f7d53;
+  --color-ok-bg: #e7f0e9;
+  --color-pending: #b7892f;
+  --color-pending-text: #7a5a17; /* texto do âmbar com contraste AA */
+  --color-pending-bg: #f6eedb;
+  --color-declined: #b5543a;
+  --color-declined-text: #93412b;
+  --color-declined-bg: #f6e5df;
+  --color-cancelled: #7a837d; /* só ícone e borda (3,6:1); texto usa ink-mute */
+  --color-cancelled-bg: #eceeec;
+
+  --color-line: #e4e2d9;
+
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+
+  --radius-card: 12px;
+  --radius-btn: 8px;
+
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-paper text-ink-soft font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-sage);
+    color: var(--color-jk);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

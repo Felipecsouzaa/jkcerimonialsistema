@@ -1,0 +1,71 @@
+name: Supabase
+
+# Aplica as migrações novas de supabase/migrations no projeto Supabase a cada push na main.
+# Precisa do segredo SUPABASE_DB_URL no repositório (Settings → Secrets and variables → Actions):
+#   Supabase → Connect → Session pooler → postgresql://postgres.<ref>:<senha>@...pooler.supabase.com:5432/postgres
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/seed.sql"
+      - ".github/workflows/supabase.yml"
+      - "scripts/ci/**"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Rodar também o seed de desenvolvimento (só cria se ainda não existir)"
+        type: boolean
+        default: false
+
+# Nunca duas atualizações do banco ao mesmo tempo.
+concurrency:
+  group: supabase-db
+  cancel-in-progress: false
+
+jobs:
+  migrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_YES: "1"
+    steps:
+      - name: Conferir segredo
+        id: segredo
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::Segredo SUPABASE_DB_URL não configurado. Migrações não aplicadas."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.segredo.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.segredo.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências (CLI do Supabase)
+        if: steps.segredo.outputs.ok == 'true'
+        run: npm ci
+
+      - name: Registrar migrações coladas à mão no SQL Editor (só na primeira vez)
+        if: steps.segredo.outputs.ok == 'true'
+        run: bash scripts/ci/bootstrap-historico.sh
+
+      - name: Migrações pendentes
+        if: steps.segredo.outputs.ok == 'true'
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --dry-run
+
+      - name: Aplicar migrações
+        if: steps.segredo.outputs.ok == 'true'
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Seed de desenvolvimento
+        if: steps.segredo.outputs.ok == 'true' && inputs.seed
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql

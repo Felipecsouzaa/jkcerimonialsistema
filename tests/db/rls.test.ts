@@ -1,0 +1,165 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { asUser, createDb, createProfile, IDS, type Db } from "./harness";
+
+const EQUIPE = "00000000-0000-4000-8000-0000000c0001";
+const PARCEIRO = "00000000-0000-4000-8000-0000000c0002";
+const OUTRA_ORG = "00000000-0000-4000-8000-00000000a002";
+const ADMIN_OUTRA = "00000000-0000-4000-8000-0000000c0003";
+
+let db: Db;
+
+beforeAll(async () => {
+  db = await createDb();
+  await createProfile(db, { id: IDS.admin, orgId: IDS.org, role: "admin" });
+  await createProfile(db, { id: EQUIPE, orgId: IDS.org, role: "equipe" });
+  await createProfile(db, { id: PARCEIRO, orgId: IDS.org, role: "parceiro" });
+  await db.query(`insert into public.orgs (id, name, slug) values ($1, 'Outra', 'outra')`, [OUTRA_ORG]);
+  await createProfile(db, { id: ADMIN_OUTRA, orgId: OUTRA_ORG, role: "admin" });
+  // equipe escalada só no casamento; parceiro vinculado só ao casamento
+  await db.query(`insert into public.event_staff (event_id, profile_id) values ($1, $2)`, [IDS.casamento, EQUIPE]);
+  await db.query(`insert into public.event_partners (event_id, profile_id) values ($1, $2)`, [IDS.casamento, PARCEIRO]);
+  const g = await db.query<{ id: string }>(
+    `insert into public.guest_groups (event_id, name, token_hash, token_enc)
+     values ($1, 'Família Souza', extensions.digest('t1', 'sha256'), '\\x00') returning id`,
+    [IDS.casamento],
+  );
+  await db.query(
+    `insert into public.guests (event_id, group_id, name, phone, rsvp_status) values
+       ($1, $2, 'José da Silva', '+5598911112222', 'confirmado'),
+       ($1, $2, 'Maria Souza', null, 'pendente')`,
+    [IDS.casamento, g.rows[0].id],
+  );
+}, 60_000);
+
+const count = async (sql: string, params: unknown[] = []) =>
+  Number((await db.query<{ n: number }>(`select count(*)::int as n from (${sql}) x`, params)).rows[0].n);
+
+describe("migrações e seed", () => {
+  it("criam a org, o admin e os 3 eventos", async () => {
+    expect(await count(`select * from public.events`)).toBe(3);
+    expect(await count(`select * from public.supplier_categories`)).toBe(16);
+  });
+
+  it("filhos herdam o org_id do evento", async () => {
+    const r = await db.query<{ org_id: string }>(`select org_id from public.event_hosts limit 1`);
+    expect(r.rows[0].org_id).toBe(IDS.org);
+  });
+
+  it("busca por nome ignora acentos e maiúsculas", async () => {
+    const r = await db.query<{ name: string }>(
+      `select name from public.guests where name_search like '%' || private.search_text($1) || '%'`,
+      ["JOSE"],
+    );
+    expect(r.rows.map((x) => x.name)).toEqual(["José da Silva"]);
+  });
+});
+
+describe("RLS", () => {
+  it("anon não lê nada", async () => {
+    await expect(asUser(db, null, () => db.query(`select * from public.events`))).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, null, () => db.query(`select * from public.guests`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("admin vê tudo da própria org, inclusive valores", async () => {
+    await asUser(db, IDS.admin, async () => {
+      expect(await count(`select * from public.events`)).toBe(3);
+      expect(await count(`select * from public.event_financials`)).toBe(3);
+      expect(await count(`select * from public.guests`)).toBe(2);
+    });
+  });
+
+  it("admin de outra org não vê nada da JK", async () => {
+    await asUser(db, ADMIN_OUTRA, async () => {
+      expect(await count(`select * from public.events`)).toBe(0);
+      expect(await count(`select * from public.supplier_categories`)).toBe(0);
+      expect(await count(`select * from public.agenda_events(current_date - 1, current_date + 400)`)).toBe(0);
+    });
+  });
+
+  it("equipe vê detalhes só do evento em que está escalada e nunca valores", async () => {
+    await asUser(db, EQUIPE, async () => {
+      expect(await count(`select * from public.events`)).toBe(1);
+      expect(await count(`select * from public.guests`)).toBe(2);
+      expect(await count(`select * from public.event_financials`)).toBe(0);
+      expect(await count(`select * from public.host_links`)).toBe(0);
+    });
+  });
+
+  it("equipe vê todos os eventos na agenda, só com campos neutros", async () => {
+    await asUser(db, EQUIPE, async () => {
+      const r = await db.query<{ title: string; is_mine: boolean }>(
+        `select title, is_mine from public.agenda_events(current_date - 1, current_date + 400)`,
+      );
+      expect(r.rows).toHaveLength(3);
+      expect(r.rows.filter((x) => x.is_mine).map((x) => x.title)).toEqual(["Mariana & Pedro"]);
+    });
+  });
+
+  it("equipe não cria evento nem muda o próprio papel", async () => {
+    await asUser(db, EQUIPE, async () => {
+      await expect(
+        db.query(`insert into public.events (type, title, event_date) values ('outro', 'X', current_date)`),
+      ).rejects.toThrow(/row-level security/);
+      await expect(db.query(`update public.profiles set role = 'admin' where id = auth.uid()`)).rejects.toThrow(
+        /administradora/,
+      );
+    });
+  });
+
+  it("parceiro não lê tabelas; só os totais pela função", async () => {
+    await asUser(db, PARCEIRO, async () => {
+      expect(await count(`select * from public.events`)).toBe(0);
+      expect(await count(`select * from public.guests`)).toBe(0);
+      expect(await count(`select * from public.event_financials`)).toBe(0);
+      expect(await count(`select * from public.agenda_events(current_date - 1, current_date + 400)`)).toBe(0);
+      const r = await db.query<{ title: string; hosts: string; confirmed: number; pending: number }>(
+        `select title, hosts, confirmed, pending from public.partner_events()`,
+      );
+      expect(r.rows).toEqual([{ title: "Mariana & Pedro", hosts: "Mariana & Pedro", confirmed: 1, pending: 1 }]);
+    });
+  });
+
+  it("todas as tabelas de public têm RLS ligado", async () => {
+    const r = await db.query<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+    );
+    expect(r.rows).toEqual([]);
+  });
+});
+
+describe("planejamento", () => {
+  it("gera tarefas do modelo com prazo relativo e recalcula ao mudar a data", async () => {
+    const tpl = await db.query<{ id: string }>(
+      `insert into public.plan_templates (org_id, event_type, name) values ($1, 'casamento', 'Teste') returning id`,
+      [IDS.org],
+    );
+    await db.query(
+      `insert into public.plan_template_items (org_id, template_id, phase_name, phase_order, title, days_before, default_assignee)
+       values ($1, $2, 'Fornecedores', 2, 'Escolher fotógrafo', 100, 'jk'),
+              ($1, $2, 'Convidados', 4, 'Enviar lista', 60, 'cliente')`,
+      [IDS.org, tpl.rows[0].id],
+    );
+    await asUser(db, IDS.admin, async () => {
+      const n = await db.query<{ n: number }>(`select public.create_plan_from_template($1, $2) as n`, [
+        IDS.casamento,
+        tpl.rows[0].id,
+      ]);
+      expect(n.rows[0].n).toBe(2);
+      const t = await db.query<{ title: string; offset: number; host_can_complete: boolean }>(
+        `select t.title, e.event_date - t.due_date as offset, t.host_can_complete
+         from public.event_tasks t join public.events e on e.id = t.event_id order by t.days_before desc`,
+      );
+      expect(t.rows).toEqual([
+        { title: "Escolher fotógrafo", offset: 100, host_can_complete: false },
+        { title: "Enviar lista", offset: 60, host_can_complete: true },
+      ]);
+      await db.query(`update public.events set event_date = event_date + 10 where id = $1`, [IDS.casamento]);
+      await db.query(`select public.recalc_task_due_dates($1)`, [IDS.casamento]);
+      const after = await db.query<{ offset: number }>(
+        `select e.event_date - t.due_date as offset from public.event_tasks t join public.events e on e.id = t.event_id order by 1 desc`,
+      );
+      expect(after.rows.map((r) => r.offset)).toEqual([100, 60]);
+    });
+  });
+});
