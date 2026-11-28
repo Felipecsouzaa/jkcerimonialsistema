@@ -358,3 +358,93 @@ describe("exemplo: casamento completo", () => {
     expect(await one(`select count(*)::int as n from public.task_change_requests where event_id = $1 and status = 'pendente'`)).toBe(1);
   });
 });
+
+describe("etapa 5: link do anfitrião", () => {
+  const HOST = "H".repeat(43);
+  const hex = (s: string) => Buffer.from(s).toString("hex");
+
+  beforeAll(async () => {
+    await db.query(
+      `insert into public.host_links (event_id, token_hash, token_enc) values ($1, extensions.digest($2::text, 'sha256'), '\\x00')`,
+      [IDS.casamento, HOST],
+    );
+  });
+
+  it("token errado não vê nada; certo vê só o próprio evento", async () => {
+    await asUser(db, null, async () => {
+      await expect(db.query(`select public.host_portal($1)`, ["X".repeat(43)])).rejects.toThrow(/link_invalido/);
+      const r = await db.query<{ v: { event: { title: string }; hosts: string[] } }>(`select public.host_portal($1) as v`, [HOST]);
+      expect(r.rows[0].v.event.title).toBe("Mariana & Pedro");
+      expect(r.rows[0].v.hosts).toEqual(["Mariana", "Pedro"]);
+    });
+  });
+
+  it("anfitrião cria e edita convite; travar a lista bloqueia", async () => {
+    await asUser(db, null, async () => {
+      const id = await db.query<{ v: string }>(`select public.host_save_group($1, $2::jsonb) as v`, [
+        HOST,
+        JSON.stringify({
+          name: "Família Teste",
+          token_hash: hex("a".repeat(32)),
+          token_enc: hex("x"),
+          people: [{ name: "Fulano" }, { name: "Ciclana", age_range: "crianca_0_5" }],
+        }),
+      ]);
+      const groups = await db.query<{ v: Array<{ name: string; people: unknown[] }> }>(`select public.host_guest_groups($1) as v`, [HOST]);
+      const g = groups.rows[0].v.find((x) => x.name === "Família Teste")!;
+      expect(g.people).toHaveLength(2);
+      // tira uma pessoa
+      const people = (g.people as Array<{ id: string; name: string }>).filter((p) => p.name === "Fulano");
+      await db.query(`select public.host_save_group($1, $2::jsonb)`, [HOST, JSON.stringify({ id: id.rows[0].v, name: "Família Teste", people })]);
+      const after = await db.query<{ v: Array<{ name: string; people: unknown[] }> }>(`select public.host_guest_groups($1) as v`, [HOST]);
+      expect(after.rows[0].v.find((x) => x.name === "Família Teste")!.people).toHaveLength(1);
+    });
+    await db.query(`update public.host_links set locked_at = now() - interval '1 minute' where event_id = $1`, [IDS.casamento]);
+    await asUser(db, null, async () => {
+      await expect(
+        db.query(`select public.host_save_group($1, $2::jsonb)`, [HOST, JSON.stringify({ name: "X", token_hash: hex("b".repeat(32)), token_enc: hex("x"), people: [{ name: "Y" }] })]),
+      ).rejects.toThrow(/lista_travada/);
+    });
+    await db.query(`update public.host_links set locked_at = null where event_id = $1`, [IDS.casamento]);
+  });
+
+  it("planejamento: só tarefas visíveis; conclui só as dele; pede mudança uma vez", async () => {
+    await asUser(db, null, async () => {
+      const r = await db.query<{ v: { tasks: Array<{ id: string; title: string; host_can_complete: boolean }> } }>(`select public.host_plan($1) as v`, [HOST]);
+      const tasks = r.rows[0].v.tasks;
+      expect(tasks.some((t) => t.title === "Avaliar os fornecedores")).toBe(false); // interna
+      const mine = tasks.find((t) => t.host_can_complete)!;
+      const jk = tasks.find((t) => !t.host_can_complete)!;
+      await db.query(`select public.host_set_task_done($1, $2, true)`, [HOST, mine.id]);
+      await expect(db.query(`select public.host_set_task_done($1, $2, true)`, [HOST, jk.id])).rejects.toThrow(/tarefa_nao_permitida/);
+      await db.query(`select public.host_comment($1, $2, 'Mariana', 'Oi!')`, [HOST, jk.id]);
+      await db.query(`select public.host_request_change($1, $2, 'due_date', '2027-01-10', 'viagem', 'Mariana')`, [HOST, jk.id]);
+      await expect(
+        db.query(`select public.host_request_change($1, $2, 'due_date', '2027-01-11', null, 'Mariana')`, [HOST, jk.id]),
+      ).rejects.toThrow(/pedido_ja_existe/);
+    });
+  });
+
+  it("vitrine sem dados internos e 'Escolhemos este' cria a tarefa", async () => {
+    const buffet = await db.query<{ id: string }>(`select id from public.suppliers where name like 'Buffet%'`);
+    const cat = await db.query<{ id: string }>(`select category_id as id from public.suppliers where id = $1`, [buffet.rows[0].id]);
+    const outro = await db.query<{ id: string }>(
+      `insert into public.suppliers (org_id, category_id, name) values ($1, $2, 'Buffet Concorrente') returning id`,
+      [IDS.org, cat.rows[0].id],
+    );
+    const es = await db.query<{ id: string }>(
+      `insert into public.event_suppliers (event_id, supplier_id, category_id, note_for_host) values ($1, $2, $3, 'Boa opção') returning id`,
+      [IDS.casamento, outro.rows[0].id, cat.rows[0].id],
+    );
+    await asUser(db, null, async () => {
+      const v = await db.query<{ v: Array<Record<string, unknown>> }>(`select public.host_suppliers($1) as v`, [HOST]);
+      const json = JSON.stringify(v.rows[0].v);
+      expect(json).not.toMatch(/price_range|internal_notes|rating/);
+      expect(json).toContain("Boa opção");
+      await db.query(`select public.host_choose_supplier($1, $2)`, [HOST, es.rows[0].id]);
+      await expect(db.query(`select public.host_choose_supplier($1, $2)`, [HOST, es.rows[0].id])).rejects.toThrow(/fornecedor_indisponivel/);
+    });
+    const t = await db.query<{ n: number }>(`select count(*)::int as n from public.event_tasks where title = 'Fechar contrato com Buffet Concorrente'`);
+    expect(t.rows[0].n).toBe(1);
+  });
+});

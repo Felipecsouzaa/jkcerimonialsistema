@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { normalizePhoneBR } from "@/lib/phone";
-import { importGroups } from "./actions";
+import type { GroupInput } from "./actions";
 import {
   detectColumns,
   draftStats,
@@ -24,6 +24,7 @@ import {
 import { AGE_LABEL } from "./types";
 
 type Existing = Array<{ name: string; phone: string | null }>;
+export type ImportFn = (groups: GroupInput[]) => Promise<{ error?: string; groups?: number; people?: number }>;
 
 /** Prévia: convites e pessoas, com problemas destacados. Dá para corrigir telefone, renomear e pular. */
 function DraftPreview({ groups, onChange }: { groups: DraftGroup[]; onChange: (g: DraftGroup[]) => void }) {
@@ -104,7 +105,7 @@ function toPayload(groups: DraftGroup[]) {
     }));
 }
 
-function useImport(eventId: string, onDone: () => void) {
+function useImport(save: ImportFn, onDone: () => void) {
   const [pending, start] = useTransition();
   const toast = useToast();
   const run = (groups: DraftGroup[]) =>
@@ -114,7 +115,7 @@ function useImport(eventId: string, onDone: () => void) {
         toast({ title: "Nada para importar", tone: "info" });
         return;
       }
-      const r = await importGroups(eventId, payload);
+      const r = await save(payload);
       if (r.error) toast({ title: r.error, tone: "error" });
       else {
         toast({ title: `${r.groups} convites e ${r.people} pessoas importados` });
@@ -124,7 +125,7 @@ function useImport(eventId: string, onDone: () => void) {
   return { pending, run };
 }
 
-export function PasteListButton({ eventId, existing }: { eventId: string; existing: Existing }) {
+export function PasteListButton({ save, existing }: { save: ImportFn; existing: Existing }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"bloco" | "linha">("bloco");
@@ -134,7 +135,7 @@ export function PasteListButton({ eventId, existing }: { eventId: string; existi
     setDraft(null);
     setText("");
   };
-  const { pending, run } = useImport(eventId, close);
+  const { pending, run } = useImport(save, close);
 
   return (
     <>
@@ -206,7 +207,7 @@ const FIELD_LABEL: Record<keyof ColumnMap, string> = {
   notes: "Observações",
 };
 
-export function SpreadsheetButton({ eventId, existing }: { eventId: string; existing: Existing }) {
+export function SpreadsheetButton({ save, existing }: { save: ImportFn; existing: Existing }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<unknown[][] | null>(null);
   const [map, setMap] = useState<ColumnMap>({});
@@ -219,7 +220,7 @@ export function SpreadsheetButton({ eventId, existing }: { eventId: string; exis
     setDraft(null);
     setError(null);
   };
-  const { pending, run } = useImport(eventId, close);
+  const { pending, run } = useImport(save, close);
 
   async function read(file: File) {
     setError(null);

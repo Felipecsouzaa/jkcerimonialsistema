@@ -65,3 +65,8 @@ Perguntas extras que apareceram no plano:
 - **Etapa 3C — modo dia D** fica em `/dia-d/<id>`, fora do cabeçalho do evento, para abrir direto no bloco atual no celular.
 - **Etapa 3C — tarefa automática:** quando um fornecedor passa a "escolhido pelo cliente", um gatilho no banco cria a tarefa "Fechar contrato com <fornecedor>" (uma vez só).
 - **Etapa 3C — migração 16 e `supabase/exemplos/casamento-completo.sql`** foram colados à mão no SQL Editor.
+- **Etapa 5 — área do anfitrião sem chave secreta:** `/a/<token>` usa as funções `host_*` do banco (SECURITY DEFINER), que conferem o token (link ativo, não expirado, evento não cancelado) e só mexem naquele evento. Com a lista travada, `host_save_group`/`host_delete_group` recusam.
+- **Etapa 5 — link do anfitrião:** um ativo por evento. "Gerar novo link" desativa o anterior na hora e mantém a trava. A trava por data vale a partir das 00h (horário de São Luís) do dia escolhido.
+- **Etapa 5 — anexos para o cliente:** o anfitrião vê o nome dos arquivos marcados como visíveis, mas o download fica para uma etapa futura (precisa de link assinado sem login). Por ora, aparece "Peça à JK para mandar o arquivo".
+- **Etapa 5 — WhatsApp da JK** na área do anfitrião: `orgs.settings.whatsapp`; se vazio, o telefone da administradora.
+- **Etapa 5 — migração 17** colada à mão no SQL Editor.

@@ -69,3 +69,8 @@ export function greeting(now: Date = new Date()): string {
   if (hour < 18) return "Boa tarde";
   return "Boa noite";
 }
+
+/** O instante já passou? (para travas e prazos com hora) */
+export function isPast(iso: string | null | undefined, now: Date = new Date()): boolean {
+  return Boolean(iso) && Date.parse(iso as string) <= now.getTime();
+}

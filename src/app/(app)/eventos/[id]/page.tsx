@@ -6,6 +6,7 @@ import { FlashToast } from "@/components/flash-toast";
 import { Card, CardHeader, RsvpBar, StatCard } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { StaffCard } from "@/features/eventos/staff-card";
+import { HostLinkCard } from "@/features/anfitriao/host-link-card";
 import { RecalcPrompt } from "@/features/planejamento/recalc-prompt";
 import { createClient } from "@/lib/supabase/server";
 import { StatusSelect } from "@/features/eventos/status-select";
@@ -18,7 +19,7 @@ import {
   getTeamProfiles,
 } from "@/features/eventos/queries";
 import { requireProfile } from "@/lib/auth";
-import { formatDate, formatTime } from "@/lib/dates";
+import { formatDate, formatTime, isPast } from "@/lib/dates";
 import { HOST_ROLE_LABEL, SERVICE_LABEL } from "@/lib/labels";
 import { formatPhoneBR, whatsappLink } from "@/lib/phone";
 
@@ -59,12 +60,15 @@ export default async function ResumoPage({ params, searchParams }: PageProps<"/e
 
   // Para oferecer o planejamento ao marcar "contratado".
   const supabase = await createClient();
-  const [{ count: taskCount }, { count: kids }, { data: tpls }] = await Promise.all([
+  const [{ count: taskCount }, { count: kids }, { data: tpls }, { data: hostLink }] = await Promise.all([
     supabase.from("event_tasks").select("id", { count: "exact", head: true }).eq("event_id", id),
     supabase.from("guests").select("id", { count: "exact", head: true }).eq("event_id", id).neq("age_range", "adulto"),
     isAdmin
       ? supabase.from("plan_templates").select("id, name, event_type, plan_template_items(count)").eq("active", true)
       : Promise.resolve({ data: [] as never[] }),
+    isAdmin
+      ? supabase.from("host_links").select("locked_at").eq("event_id", id).eq("active", true).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const templates = (tpls ?? [])
     .map((t) => ({
@@ -177,6 +181,16 @@ export default async function ResumoPage({ params, searchParams }: PageProps<"/e
               Ao marcar “Contratado”, o sistema oferece criar o planejamento pelo modelo.
             </p>
           </Card>
+        ) : null}
+        {isAdmin ? (
+          <HostLinkCard
+            eventId={event.id}
+            eventTitle={event.title}
+            hosts={hosts.map((h) => ({ name: h.name, phone: h.phone }))}
+            hasLink={Boolean(hostLink)}
+            lockedAt={(hostLink?.locked_at as string | null) ?? null}
+            locked={isPast(hostLink?.locked_at as string | null)}
+          />
         ) : null}
         <StaffCard eventId={event.id} staff={staff} team={team} canEdit={isAdmin} />
       </aside>

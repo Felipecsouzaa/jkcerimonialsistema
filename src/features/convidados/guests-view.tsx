@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { formatPhoneBR } from "@/lib/phone";
-import { setGuestRsvp } from "./actions";
+import { createGroup, deleteGroup, importGroups, setGuestRsvp, updateGroup } from "./actions";
 import { GroupEditor } from "./group-editor";
 import { PasteListButton, SpreadsheetButton } from "./importers";
 import { nameKey } from "./parse";
@@ -71,8 +71,8 @@ export function GuestsView({ eventId, groups, guestLimit }: { eventId: string; g
         <Button onClick={() => setEditing("novo")}>
           <Icon icon={Plus} size={18} /> Novo convite
         </Button>
-        <PasteListButton eventId={eventId} existing={existing} />
-        <SpreadsheetButton eventId={eventId} existing={existing} />
+        <PasteListButton save={importGroups.bind(null, eventId)} existing={existing} />
+        <SpreadsheetButton save={importGroups.bind(null, eventId)} existing={existing} />
         <span className="hidden sm:block flex-1" />
         <a href={`/api/eventos/${eventId}/convidados.csv`} className={buttonClass("ghost")}>
           <Icon icon={Download} size={18} /> CSV
@@ -145,7 +145,15 @@ export function GuestsView({ eventId, groups, guestLimit }: { eventId: string; g
         </>
       )}
 
-      <GroupEditor eventId={eventId} group={editing === "novo" ? null : editing} open={Boolean(editing)} onClose={() => setEditing(null)} />
+      <GroupEditor
+        actions={{
+          save: (input, groupId) => (groupId ? updateGroup(eventId, groupId, input) : createGroup(eventId, input)),
+          remove: (groupId) => deleteGroup(eventId, groupId),
+        }}
+        group={editing === "novo" ? null : editing}
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+      />
     </>
   );
 }

@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
 import { requireProfile } from "@/lib/auth";
-import { normalizePhoneBR } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { newStoredToken, toBytea } from "@/lib/tokens";
+import { groupSchema, type GroupInput } from "./schema";
 
 type Result = { error?: string };
 
@@ -17,52 +17,8 @@ function refresh(eventId: string) {
   revalidatePath("/inicio");
 }
 
-const side = z.enum(["noiva", "noivo", "anfitriao", "empresa"]).nullable();
-const age = z.enum(["adulto", "crianca_0_5", "crianca_6_12"]);
+export type { GroupInput } from "./schema";
 
-const phoneField = z
-  .string()
-  .nullable()
-  .optional()
-  .transform((v, ctx) => {
-    if (!v || !v.trim()) return null;
-    const n = normalizePhoneBR(v);
-    if (!n) ctx.addIssue({ code: "custom", message: `Telefone inválido: ${v}` });
-    return n;
-  });
-
-const emailField = z
-  .string()
-  .nullable()
-  .optional()
-  .transform((v) => (v?.trim() ? v.trim().toLowerCase() : null))
-  .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail inválido.");
-
-const personSchema = z.object({
-  id: z.string().uuid().optional(),
-  name: z.string().trim().min(2, "Nome muito curto.").max(120),
-  phone: phoneField,
-  email: emailField,
-  age_range: age.default("adulto"),
-  side: side.optional().default(null),
-  notes: z
-    .string()
-    .max(500)
-    .nullable()
-    .optional()
-    .transform((v) => (v?.trim() ? v.trim() : null)),
-});
-
-const groupSchema = z.object({
-  name: z.string().trim().min(2, "Dê um nome ao convite.").max(120),
-  max_seats: z.number().int().min(1).max(50).optional(),
-  contact_phone: phoneField,
-  contact_email: emailField,
-  side: side.optional().default(null),
-  people: z.array(personSchema).min(1, "O convite precisa de pelo menos uma pessoa.").max(50),
-});
-
-export type GroupInput = z.input<typeof groupSchema>;
 
 /** Uma linha de grupo pronta para gravar (com o token do convite individual). */
 function groupRow(eventId: string, g: z.output<typeof groupSchema>, createdBy: "admin" | "equipe", sort: number) {
