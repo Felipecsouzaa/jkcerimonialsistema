@@ -76,3 +76,6 @@ begin
       ('00000000-0000-4000-8000-00000000e003', 'Vale Norte Engenharia', '+5598988880004', 'eventos@valenorte.test', 'empresa', 0);
 end
 $seed$;
+
+-- Modelos de planejamento (primeira versão)
+select private.seed_plan_templates('00000000-0000-4000-8000-00000000a001');

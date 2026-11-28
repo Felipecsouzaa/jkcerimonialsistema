@@ -6,6 +6,8 @@ import { FlashToast } from "@/components/flash-toast";
 import { Card, CardHeader, RsvpBar, StatCard } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { StaffCard } from "@/features/eventos/staff-card";
+import { RecalcPrompt } from "@/features/planejamento/recalc-prompt";
+import { createClient } from "@/lib/supabase/server";
 import { StatusSelect } from "@/features/eventos/status-select";
 import {
   getContractValue,
@@ -37,8 +39,10 @@ function Row({ icon, label, children }: { icon: Parameters<typeof Icon>[0]["icon
   );
 }
 
-export default async function ResumoPage({ params }: PageProps<"/eventos/[id]">) {
+export default async function ResumoPage({ params, searchParams }: PageProps<"/eventos/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
+  const recalc = Number(typeof sp.recalcular === "string" ? sp.recalcular : 0);
   const profile = await requireProfile(["admin", "equipe"]);
   const event = await getEvent(id);
   if (!event) notFound();
@@ -53,11 +57,30 @@ export default async function ResumoPage({ params }: PageProps<"/eventos/[id]">)
   ]);
   const c = counts.get(id) ?? { total: 0, confirmed: 0, pending: 0, declined: 0 };
 
+  // Para oferecer o planejamento ao marcar "contratado".
+  const supabase = await createClient();
+  const [{ count: taskCount }, { data: tpls }] = await Promise.all([
+    supabase.from("event_tasks").select("id", { count: "exact", head: true }).eq("event_id", id),
+    isAdmin
+      ? supabase.from("plan_templates").select("id, name, event_type, plan_template_items(count)").eq("active", true)
+      : Promise.resolve({ data: [] as never[] }),
+  ]);
+  const templates = (tpls ?? [])
+    .map((t) => ({
+      id: t.id as string,
+      name: t.name as string,
+      mine: t.event_type === event.type,
+      items: (t.plan_template_items as Array<{ count: number }> | null)?.[0]?.count ?? 0,
+    }))
+    .sort((a, b) => Number(b.mine) - Number(a.mine))
+    .map(({ id: tid, name, items }) => ({ id: tid, name, items }));
+
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <Suspense>
         <FlashToast messages={{ novo: "Evento criado", salvo: "Alterações salvas" }} />
       </Suspense>
+      {recalc > 0 && isAdmin ? <RecalcPrompt eventId={id} openTasks={recalc} /> : null}
 
       <div className="space-y-4 min-w-0">
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
@@ -148,9 +171,9 @@ export default async function ResumoPage({ params }: PageProps<"/eventos/[id]">)
       <aside className="space-y-4">
         {isAdmin ? (
           <Card className="p-5">
-            <StatusSelect eventId={event.id} status={event.status} />
+            <StatusSelect eventId={event.id} status={event.status} hasPlan={(taskCount ?? 0) > 0} templates={templates} />
             <p className="text-xs text-ink-mute mt-2">
-              O link do anfitrião e o planejamento a partir do modelo chegam nas próximas etapas.
+              Ao marcar “Contratado”, o sistema oferece criar o planejamento pelo modelo.
             </p>
           </Card>
         ) : null}

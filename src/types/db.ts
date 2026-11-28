@@ -135,3 +135,101 @@ export type SupplierReviewRow = {
   rating: number | null;
   notes: string | null;
 };
+
+export type TaskStatus = "a_fazer" | "em_andamento" | "aguardando_cliente" | "concluida";
+export type AssigneeType = "jk" | "equipe" | "cliente" | "fornecedor";
+
+export type PhaseRow = { id: string; event_id: string; name: string; sort: number; color: string | null };
+
+export type TaskRow = {
+  id: string;
+  event_id: string;
+  phase_id: string | null;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  days_before: number | null;
+  done_at: string | null;
+  status: TaskStatus;
+  assignee_type: AssigneeType;
+  assignee_profile_id: string | null;
+  assignee_event_supplier_id: string | null;
+  supplier_category_id: string | null;
+  visible_to_host: boolean;
+  host_can_complete: boolean;
+  is_milestone: boolean;
+  sort: number;
+};
+
+export type ChecklistItemRow = { id: string; task_id: string; title: string; done_at: string | null; sort: number };
+
+export type CommentRow = {
+  id: string;
+  task_id: string;
+  author_type: "admin" | "equipe" | "anfitriao" | "convidado" | "fornecedor" | "parceiro" | "sistema";
+  author_profile_id: string | null;
+  author_name: string | null;
+  body: string;
+  suggested_due_date: string | null;
+  created_at: string;
+};
+
+export type AttachmentRow = {
+  id: string;
+  event_id: string | null;
+  task_id: string | null;
+  path: string;
+  name: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  visible_to_host: boolean;
+  created_at: string;
+};
+
+export type ChangeRequestRow = {
+  id: string;
+  task_id: string;
+  field: "due_date" | "description";
+  current_value: string | null;
+  suggested_value: string;
+  reason: string | null;
+  status: "pendente" | "aceito" | "recusado";
+  requested_by_name: string | null;
+  created_at: string;
+};
+
+export type PlanTemplateRow = { id: string; event_type: EventType; name: string; active: boolean };
+
+export type PlanTemplateItemRow = {
+  id: string;
+  template_id: string;
+  phase_name: string;
+  phase_order: number;
+  title: string;
+  description: string | null;
+  days_before: number | null;
+  default_assignee: AssigneeType;
+  supplier_category_id: string | null;
+  services: ServiceType[];
+  visible_to_host: boolean;
+  is_milestone: boolean;
+  sort: number;
+};
+
+export type ScheduleTrack = "cerimonial" | "fornecedores" | "convidados";
+
+export type DayItemRow = {
+  id: string;
+  event_id: string;
+  starts_at: string;
+  ends_at: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  track: ScheduleTrack;
+  staff_profile_id: string | null;
+  visible_to_host: boolean;
+  visible_to_suppliers: boolean;
+  done_at: string | null;
+  sort: number;
+};

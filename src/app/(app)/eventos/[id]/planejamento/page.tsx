@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
-import { Card, EmptyState } from "@/components/ui/card";
+import { notFound } from "next/navigation";
+import { getEvent } from "@/features/eventos/queries";
+import { PlanningView } from "@/features/planejamento/planning-view";
+import { getPlanningData } from "@/features/planejamento/queries";
 import { requireProfile } from "@/lib/auth";
+import { todayISO } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Planejamento" };
 
-export default async function Page() {
+export default async function PlanejamentoPage({ params }: PageProps<"/eventos/[id]/planejamento">) {
+  const { id } = await params;
   await requireProfile(["admin", "equipe"]);
+  const event = await getEvent(id);
+  if (!event) notFound();
+  const data = await getPlanningData(id, event.type);
+
   return (
-    <Card>
-      <EmptyState title="Planejamento chega em breve">
-        Jornada, quadro e calendário das tarefas do evento.
-        <span className="block mt-2 text-xs uppercase tracking-[.08em] text-forest-deep">Etapa 3C</span>
-      </EmptyState>
-    </Card>
+    <PlanningView
+      data={{ eventId: id, eventDate: event.event_date, today: todayISO(), orgId: event.org_id, ...data }}
+    />
   );
 }

@@ -60,3 +60,8 @@ Perguntas extras que apareceram no plano:
 - **Etapa 3 — migração 14** foi colada à mão no SQL Editor (está na lista de `scripts/ci/bootstrap-historico.sh`).
 - **Etapa 3B — migração 15** (fotos dos fornecedores) também é colada à mão no SQL Editor e está na lista do `bootstrap-historico.sh`.
 - **Etapa 3B — indicações:** no máximo 3 fornecedores ativos (não descartados) por categoria em cada evento. A equipe escalada pode indicar e mudar status; valor combinado, observações internas e avaliações são só da admin.
+- **Etapa 3C — link do fornecedor sem chave secreta:** `/f/<token>` chama as funções `supplier_portal` e `supplier_acknowledge` no banco (SECURITY DEFINER). Elas recebem o token, conferem o hash e devolvem só os dados daquele fornecedor. O papel anônimo continua sem acesso a tabelas.
+- **Etapa 3C — PDF do roteiro:** página de impressão em A4 (`/imprimir/roteiro/<id>`). O PDF sai pelo "Salvar como PDF" do navegador; não usamos biblioteca de PDF no servidor.
+- **Etapa 3C — modo dia D** fica em `/dia-d/<id>`, fora do cabeçalho do evento, para abrir direto no bloco atual no celular.
+- **Etapa 3C — tarefa automática:** quando um fornecedor passa a "escolhido pelo cliente", um gatilho no banco cria a tarefa "Fechar contrato com <fornecedor>" (uma vez só).
+- **Etapa 3C — migração 16 e `supabase/exemplos/casamento-completo.sql`** foram colados à mão no SQL Editor.

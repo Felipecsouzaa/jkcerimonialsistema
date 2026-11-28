@@ -272,3 +272,89 @@ describe("etapa 3B: fornecedores", () => {
     });
   });
 });
+
+describe("etapa 3C: modelos, tarefa automática e link do fornecedor", () => {
+  const TOKEN = "A".repeat(43);
+
+  it("cria os modelos de planejamento dos 4 tipos", async () => {
+    const r = await db.query<{ event_type: string; n: number }>(
+      `select t.event_type, count(i.*)::int as n from public.plan_templates t
+       join public.plan_template_items i on i.template_id = t.id group by 1 order by 1`,
+    );
+    expect(r.rows.map((x) => x.event_type)).toEqual(["casamento", "15_anos", "1_ano", "corporativo"]);
+    expect(r.rows.every((x) => x.n >= 8)).toBe(true);
+  });
+
+  it("serviço cerimonial gera menos tarefas que o completo", async () => {
+    await db.query(`update public.events set service = 'cerimonial' where id = $1`, [IDS.quinze]);
+    const tpl = await db.query<{ id: string }>(`select id from public.plan_templates where event_type = '15_anos'`);
+    await asUser(db, IDS.admin, async () => {
+      const n = await db.query<{ n: number }>(`select public.create_plan_from_template($1, $2) as n`, [IDS.quinze, tpl.rows[0].id]);
+      const total = await db.query<{ n: number }>(`select count(*)::int as n from public.plan_template_items where template_id = $1`, [
+        tpl.rows[0].id,
+      ]);
+      expect(n.rows[0].n).toBeGreaterThan(0);
+      expect(n.rows[0].n).toBeLessThan(total.rows[0].n);
+    });
+  });
+
+  it("cliente escolher o fornecedor cria a tarefa 'Fechar contrato' uma vez só", async () => {
+    const titles = await db.query<{ title: string }>(
+      `select title from public.event_tasks where event_id = $1 and title like 'Fechar contrato com%'`,
+      [IDS.casamento],
+    );
+    expect(titles.rows.map((t) => t.title)).toEqual(["Fechar contrato com Foto Lume"]);
+  });
+
+  it("link do fornecedor: só com o token certo, só os blocos dele, e 'ciente' grava", async () => {
+    const es = await db.query<{ id: string }>(`select id from public.event_suppliers where event_id = $1`, [IDS.casamento]);
+    await db.query(
+      `update public.event_suppliers set status = 'contratado', arrival_time = '15:30',
+         token_hash = extensions.digest($2::text, 'sha256'), token_enc = '\\x00' where id = $1`,
+      [es.rows[0].id, TOKEN],
+    );
+    const a = await db.query<{ id: string }>(
+      `insert into public.day_schedule_items (event_id, starts_at, title) values ($1, '18:30', 'Cerimônia') returning id`,
+      [IDS.casamento],
+    );
+    await db.query(`insert into public.day_schedule_items (event_id, starts_at, title) values ($1, '21:30', 'Bolo')`, [IDS.casamento]);
+    await db.query(`insert into public.day_item_suppliers (event_id, item_id, event_supplier_id) values ($1, $2, $3)`, [
+      IDS.casamento,
+      a.rows[0].id,
+      es.rows[0].id,
+    ]);
+
+    await asUser(db, null, async () => {
+      expect((await db.query(`select public.supplier_portal($1) as v`, ["B".repeat(43)])).rows[0]).toEqual({ v: null });
+      const r = await db.query<{ v: { supplier: string; blocks: Array<{ title: string }>; arrival_time: string } }>(
+        `select public.supplier_portal($1) as v`,
+        [TOKEN],
+      );
+      expect(r.rows[0].v.supplier).toBe("Foto Lume");
+      expect(r.rows[0].v.arrival_time).toBe("15:30:00");
+      expect(r.rows[0].v.blocks.map((b) => b.title)).toEqual(["Cerimônia"]);
+      const ack = await db.query<{ v: string | null }>(`select public.supplier_acknowledge($1) as v`, [TOKEN]);
+      expect(ack.rows[0].v).not.toBeNull();
+      // anon continua sem acesso às tabelas
+      await expect(db.query(`select * from public.event_suppliers`)).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
+describe("exemplo: casamento completo", () => {
+  it("o script roda (duas vezes) e monta planejamento, 4 fornecedores e roteiro", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const sql = readFileSync(join(__dirname, "..", "..", "supabase", "exemplos", "casamento-completo.sql"), "utf8");
+    // Testes anteriores criaram blocos neste evento; o script só monta roteiro vazio.
+    await db.query(`delete from public.day_schedule_items where event_id = $1`, [IDS.casamento]);
+    await db.query(`delete from public.event_tasks where event_id = $1`, [IDS.casamento]);
+    await db.exec(sql);
+    await db.exec(sql); // idempotente
+    const one = async (q: string) => Number((await db.query<{ n: number }>(q, [IDS.casamento])).rows[0].n);
+    expect(await one(`select count(*)::int as n from public.event_suppliers where event_id = $1 and status = 'contratado'`)).toBe(4);
+    expect(await one(`select count(*)::int as n from public.day_schedule_items where event_id = $1`)).toBeGreaterThanOrEqual(9);
+    expect(await one(`select count(*)::int as n from public.event_tasks where event_id = $1 and template_item_id is not null`)).toBeGreaterThan(15);
+    expect(await one(`select count(*)::int as n from public.task_change_requests where event_id = $1 and status = 'pendente'`)).toBe(1);
+  });
+});

@@ -109,6 +109,17 @@ export async function updateEvent(eventId: string, _: EventFormState, formData: 
   revalidatePath(`/eventos/${eventId}`, "layout");
   revalidatePath("/agenda");
   revalidatePath("/inicio");
+
+  // Data mudou e há tarefas com prazo relativo ainda abertas: pergunta se recalcula.
+  if (before.event_date !== e.event_date) {
+    const { count } = await supabase
+      .from("event_tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", eventId)
+      .neq("status", "concluida")
+      .not("days_before", "is", null);
+    if (count) redirect(`/eventos/${eventId}?salvo=1&recalcular=${count}`);
+  }
   redirect(`/eventos/${eventId}?salvo=1`);
 }
 

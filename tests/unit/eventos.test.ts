@@ -119,3 +119,19 @@ describe("fornecedor: normalização", async () => {
     expect(parseCities("São Luís, Raposa; São Luís\nPaço do Lumiar")).toEqual(["São Luís", "Raposa", "Paço do Lumiar"]);
   });
 });
+
+describe("roteiro: horários que viram a madrugada", async () => {
+  const { eventMinutes, firstStartOf, minutesLabel } = await import("@/lib/schedule");
+  it("02h00 vem depois das 22h00 num roteiro que começa às 15h00", () => {
+    const times = ["15:00", "18:30", "22:00", "02:00"];
+    const first = firstStartOf(times);
+    expect(first).toBe(900);
+    const sorted = [...times].sort((a, b) => eventMinutes(a, first) - eventMinutes(b, first));
+    expect(sorted).toEqual(["15:00", "18:30", "22:00", "02:00"]);
+    expect(minutesLabel(eventMinutes("02:00", first))).toBe("02h00");
+  });
+  it("roteiro de manhã não empurra nada para o dia seguinte", () => {
+    const first = firstStartOf(["08:00", "10:30", "12:00"]);
+    expect(eventMinutes("08:00", first)).toBe(480);
+  });
+});
