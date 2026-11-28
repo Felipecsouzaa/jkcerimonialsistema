@@ -6,6 +6,7 @@ import { ImagePlus, RefreshCw } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { resizeToWebp } from "@/lib/image-resize";
+import { uploadErrorMessage } from "@/lib/upload-error";
 import { createClient } from "@/lib/supabase/client";
 import { setEventCover } from "./actions";
 
@@ -62,7 +63,7 @@ export function CoverPicker({
     } catch (e) {
       toast({
         title: "Não foi possível enviar a imagem",
-        description: e instanceof Error ? e.message : undefined,
+        description: uploadErrorMessage(e),
         tone: "error",
       });
     } finally {

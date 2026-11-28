@@ -74,3 +74,64 @@ export type AgendaEvent = {
 };
 
 export type RsvpCounts = { event_id: string; total: number; confirmed: number; pending: number; declined: number };
+
+export type SupplierStatus = "indicado" | "escolhido_pelo_cliente" | "contratado" | "descartado";
+
+export type SupplierCategoryRow = { id: string; name: string; slug: string; icon: string; sort: number; active: boolean };
+
+export type SupplierRow = {
+  id: string;
+  org_id: string;
+  category_id: string;
+  name: string;
+  contact_name: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  instagram: string | null;
+  website: string | null;
+  cities: string[];
+  logo_path: string | null;
+  preferred: boolean;
+  active: boolean;
+};
+
+export type SupplierPrivateRow = {
+  supplier_id: string;
+  price_range: string | null;
+  internal_notes: string | null;
+  rating: number | null;
+};
+
+export type SupplierMediaRow = { id: string; supplier_id: string; path: string; thumb_path: string | null; caption: string | null; sort: number };
+
+export type EventSupplierRow = {
+  id: string;
+  event_id: string;
+  supplier_id: string;
+  category_id: string;
+  status: SupplierStatus;
+  note_for_host: string | null;
+  arrival_time: string | null;
+  departure_time: string | null;
+  day_contact_name: string | null;
+  day_contact_phone: string | null;
+  notes_for_supplier: string | null;
+  acknowledged_at: string | null;
+  chosen_at: string | null;
+};
+
+export type EventSupplierPrivateRow = {
+  event_supplier_id: string;
+  agreed_value: number | null;
+  value_visible_to_host: boolean;
+  internal_notes: string | null;
+};
+
+export type SupplierReviewRow = {
+  id: string;
+  event_supplier_id: string;
+  punctual: boolean | null;
+  would_recommend: boolean | null;
+  rating: number | null;
+  notes: string | null;
+};

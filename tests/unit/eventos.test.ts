@@ -107,3 +107,15 @@ describe("formulário do evento", () => {
     expect(defaultRsvpDeadline("2027-03-20", 30)).toBe("2027-02-18");
   });
 });
+
+describe("fornecedor: normalização", async () => {
+  const { normalizeInstagram, parseCities } = await import("@/features/fornecedores/schema");
+  it("instagram aceita @, link ou nome", () => {
+    expect(normalizeInstagram("@FotoLume")).toBe("fotolume");
+    expect(normalizeInstagram("https://www.instagram.com/foto.lume/?hl=pt")).toBe("foto.lume");
+    expect(normalizeInstagram("nome com espaço")).toBeNull();
+  });
+  it("cidades separadas por vírgula, sem repetir", () => {
+    expect(parseCities("São Luís, Raposa; São Luís\nPaço do Lumiar")).toEqual(["São Luís", "Raposa", "Paço do Lumiar"]);
+  });
+});

@@ -216,3 +216,59 @@ describe("etapa 3: uploads, log e contagens", () => {
     });
   });
 });
+
+describe("etapa 3B: fornecedores", () => {
+  let supplierId = "";
+  let categoryId = "";
+
+  beforeAll(async () => {
+    const c = await db.query<{ id: string }>(`select id from public.supplier_categories where slug = 'fotografia'`);
+    categoryId = c.rows[0].id;
+    const s = await db.query<{ id: string }>(
+      `insert into public.suppliers (org_id, category_id, name) values ($1, $2, 'Foto Lume') returning id`,
+      [IDS.org, categoryId],
+    );
+    supplierId = s.rows[0].id;
+    await db.query(`insert into public.supplier_private (supplier_id, org_id, price_range, rating) values ($1, $2, 'R$ 5 a 8 mil', 5)`, [
+      supplierId,
+      IDS.org,
+    ]);
+  });
+
+  it("admin envia foto do portfólio; equipe não", async () => {
+    const path = `${IDS.org}/fornecedores/${supplierId}/f1-1600.webp`;
+    await asUser(db, IDS.admin, () =>
+      db.query(`insert into storage.objects (bucket_id, name) values ('supplier-media', $1)`, [path]),
+    );
+    await asUser(db, EQUIPE, async () => {
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('supplier-media', $1)`, [
+          `${IDS.org}/fornecedores/${supplierId}/f2.webp`,
+        ]),
+      ).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  it("equipe vê o catálogo, mas não faixa de preço nem avaliação", async () => {
+    await asUser(db, EQUIPE, async () => {
+      expect(await count(`select * from public.suppliers`)).toBe(1);
+      expect(await count(`select * from public.supplier_private`)).toBe(0);
+    });
+  });
+
+  it("equipe escalada indica fornecedor no evento; categoria é corrigida pelo fornecedor", async () => {
+    const outra = await db.query<{ id: string }>(`select id from public.supplier_categories where slug = 'buffet'`);
+    await asUser(db, EQUIPE, async () => {
+      const r = await db.query<{ category_id: string; status: string }>(
+        `insert into public.event_suppliers (event_id, supplier_id, category_id) values ($1, $2, $3) returning category_id, status`,
+        [IDS.casamento, supplierId, outra.rows[0].id],
+      );
+      expect(r.rows[0]).toEqual({ category_id: categoryId, status: "indicado" });
+      const chosen = await db.query<{ chosen_at: string | null }>(
+        `update public.event_suppliers set status = 'escolhido_pelo_cliente' where event_id = $1 returning chosen_at`,
+        [IDS.casamento],
+      );
+      expect(chosen.rows[0].chosen_at).not.toBeNull();
+    });
+  });
+});

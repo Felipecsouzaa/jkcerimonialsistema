@@ -1,0 +1,21 @@
+/** Nomes de ícone aceitos para categorias (iguais às chaves de CATEGORY_ICONS). */
+export const CATEGORY_ICON_NAMES = [
+  "camera",
+  "video",
+  "utensils",
+  "cake",
+  "sparkles",
+  "flower-2",
+  "disc-3",
+  "music",
+  "lightbulb",
+  "building-2",
+  "mail",
+  "shirt",
+  "brush",
+  "car",
+  "shield-check",
+  "briefcase",
+  "gem",
+  "wine",
+] as const;

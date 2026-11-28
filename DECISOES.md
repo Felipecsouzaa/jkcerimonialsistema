@@ -58,3 +58,5 @@ Perguntas extras que apareceram no plano:
 - **Texto do âmbar e da terracota:** sobre fundo claro, os textos usam tons mais escuros (`#7A5A17`, `#93412B`) para passar no AA. As cores do prompt ficam nos ícones e nas bordas.
 - **Etapa 3 — capa do evento:** o navegador reduz a foto (WebP 1600 px e 400 px) e envia direto ao Storage com a sessão do usuário. Assim não há o limite de 4,5 MB da Vercel nem dependência da chave secreta. O original fica no bucket privado.
 - **Etapa 3 — migração 14** foi colada à mão no SQL Editor (está na lista de `scripts/ci/bootstrap-historico.sh`).
+- **Etapa 3B — migração 15** (fotos dos fornecedores) também é colada à mão no SQL Editor e está na lista do `bootstrap-historico.sh`.
+- **Etapa 3B — indicações:** no máximo 3 fornecedores ativos (não descartados) por categoria em cada evento. A equipe escalada pode indicar e mudar status; valor combinado, observações internas e avaliações são só da admin.
