@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // ou de um token, e o modelo dinâmico padrão é mais simples de manter.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Fontes lidas do disco pela imagem de prévia (Open Graph): garantir que vão para a Vercel.
+  outputFileTracingIncludes: { "/**/*": ["./src/assets/fonts/**"] },
   turbopack: {
     rules: {
       "*.css": {

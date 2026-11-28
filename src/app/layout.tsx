@@ -20,6 +20,8 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
+  // Endereço base para links absolutos (imagem de prévia do WhatsApp).
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: { default: "JK Gestão", template: "%s · JK Gestão" },
   description: "Sistema de gestão de eventos da JK Cerimonial & Assessoria",
   applicationName: "JK Gestão",
