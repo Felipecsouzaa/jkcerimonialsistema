@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { formatDateLong } from "@/lib/dates";
 import { STYLES, type InviteStyle } from "./styles";
 
@@ -12,15 +13,20 @@ const fonts = Promise.all([
   readFile(join(process.cwd(), "src/assets/fonts/montserrat-latin-500-normal.woff")),
 ]);
 
-/** Baixa a capa e devolve como data URL (o gerador de imagem precisa dos bytes). */
+/**
+ * Baixa a capa e devolve como data URL em JPEG: o gerador de imagem precisa dos bytes
+ * e não lê WebP (formato em que as capas são guardadas).
+ */
 async function coverDataUrl(url: string | null): Promise<string | null> {
   if (!url) return null;
   try {
     const res = await fetch(url, { cache: "force-cache" });
     if (!res.ok) return null;
-    const type = res.headers.get("content-type") ?? "image/webp";
-    const buf = Buffer.from(await res.arrayBuffer());
-    return `data:${type};base64,${buf.toString("base64")}`;
+    const jpeg = await sharp(Buffer.from(await res.arrayBuffer()))
+      .resize(1200, 630, { fit: "cover" })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   } catch {
     return null;
   }
@@ -40,18 +46,21 @@ export async function inviteOgImage(opts: {
   const s = STYLES[opts.style];
   const [cormorant, cormorantItalic, montserrat] = await fonts;
   const cover = await coverDataUrl(opts.coverUrl);
-  return new ImageResponse(
+  const png = new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: s.button }}>
+      <div style={{ width: 1200, height: 630, display: "flex", position: "relative", background: s.button }}>
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" width={1200} height={630} style={{ position: "absolute", inset: 0, width: 1200, height: 630, objectFit: "cover" }} />
+          <img src={cover} alt="" width={1200} height={630} style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630, objectFit: "cover" }} />
         ) : null}
-        <div style={{ position: "absolute", inset: 0, display: "flex", background: s.veil }} />
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630, display: "flex", backgroundImage: s.veil }} />
         <div
           style={{
             position: "absolute",
-            inset: 0,
+            top: 0,
+            left: 0,
+            width: 1200,
+            height: 630,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -79,7 +88,12 @@ export async function inviteOgImage(opts: {
         { name: "CormorantItalic", data: cormorantItalic, style: "italic", weight: 500 },
         { name: "Montserrat", data: montserrat, style: "normal", weight: 500 },
       ],
-      headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
     },
   );
+  // O gerador só produz PNG (≈1 MB com foto); o WhatsApp pode não mostrar prévias grandes.
+  // Em JPEG fica perto de 100 KB.
+  const jpeg = await sharp(Buffer.from(await png.arrayBuffer())).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+  return new Response(new Uint8Array(jpeg), {
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+  });
 }

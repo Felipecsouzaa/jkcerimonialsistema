@@ -5,7 +5,7 @@ import { publicImageUrl } from "@/lib/storage";
 
 export const alt = "Convite";
 export const size = OG_SIZE;
-export const contentType = "image/png";
+export const contentType = "image/jpeg";
 
 export default async function Image({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

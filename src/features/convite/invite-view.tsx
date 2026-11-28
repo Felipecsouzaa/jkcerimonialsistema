@@ -65,14 +65,15 @@ function Opening({ kind, title, onDone, contained }: { kind: "envelope" | "iris"
     setOpening(true);
     window.setTimeout(onDone, reduce ? 250 : 1250);
   };
-  const pos = contained ? "absolute" : "fixed";
+  // Na prévia, cobre só a altura visível da moldura (720px), não o convite inteiro.
+  const pos = contained ? "absolute inset-x-0 top-0 h-[720px]" : "fixed inset-0";
   if (kind === "iris") {
     return (
       <button
         type="button"
         onClick={open}
         aria-label="Abrir o convite"
-        className={cn(pos, "inset-0 z-40 flex items-center justify-center bg-[var(--c-button)] jk-iris", opening && "jk-iris-open")}
+        className={cn(pos, "z-40 flex items-center justify-center bg-[var(--c-button)] jk-iris", opening && "jk-iris-open")}
       >
         <span className={cn("flex flex-col items-center gap-3 text-[var(--c-button-text)] transition-opacity duration-300", opening && "opacity-0")}>
           <img src="/brand/monograma-jk-branco.svg" alt="" className="w-14 opacity-90" />
@@ -82,17 +83,40 @@ function Opening({ kind, title, onDone, contained }: { kind: "envelope" | "iris"
       </button>
     );
   }
+  // Envelope centralizado sobre o fundo do estilo: corpo, aba que vira para cima,
+  // selo de cera com o monograma e uma carta que sobe ao abrir.
   return (
-    <button type="button" onClick={open} aria-label="Abrir o convite" className={cn(pos, "inset-0 z-40 bg-[var(--c-bg)] jk-env", opening && "jk-env-open")}>
-      <span className="jk-env-back absolute inset-0 bg-[var(--c-button)]" />
-      <span className="jk-env-flap absolute inset-x-0 top-0 h-[56%] bg-[var(--c-button)] brightness-110 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-      <span className="jk-env-seal absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 flex size-24 items-center justify-center rounded-full bg-[var(--c-accent)] shadow-[0_10px_30px_rgba(0,0,0,.25)]">
-        <img src="/brand/monograma-jk-branco.svg" alt="" className="w-11" />
+    <button
+      type="button"
+      onClick={open}
+      aria-label="Abrir o convite"
+      className={cn(pos, "z-40 flex flex-col items-center justify-center gap-7 overflow-hidden bg-[var(--c-bg)] px-6 jk-env", opening && "jk-env-open")}
+    >
+      <span className="jk-env-text flex flex-col items-center gap-1 text-[var(--c-ink)]">
+        <span className="text-[11px] uppercase tracking-[.24em] text-[var(--c-muted)]">Você recebeu um convite</span>
+        <span className="font-display text-[34px] leading-tight text-center">{title}</span>
       </span>
-      <span className="jk-env-text absolute inset-x-0 bottom-[14%] flex flex-col items-center gap-2 text-[var(--c-button-text)]">
-        <span className="font-display text-[30px] px-6 text-center leading-tight">{title}</span>
-        <span className="text-xs uppercase tracking-[.2em] opacity-80">Toque para abrir</span>
+
+      <span className="jk-env-box relative block w-[min(300px,100%)] aspect-[4/3] [perspective:900px]">
+        {/* carta */}
+        <span className="jk-env-letter absolute inset-x-[7%] top-[8%] bottom-[6%] rounded-[6px] bg-[var(--c-surface)] shadow-[0_2px_10px_rgba(0,0,0,.12)] flex flex-col items-center justify-start pt-[14%]">
+          <span className="font-display text-[22px] text-[var(--c-ink)]">{title}</span>
+          <span className="mt-1 h-px w-12 bg-[var(--c-accent)]" />
+        </span>
+        {/* fundo do envelope atrás da carta; na frente, as dobras laterais e de baixo */}
+        <span className="absolute inset-0 z-0 rounded-[8px] bg-[var(--c-button)] brightness-[.85] shadow-[0_18px_40px_rgba(0,0,0,.22)]" />
+        <span className="absolute inset-0 z-[2] rounded-[8px] bg-[var(--c-button)] brightness-[1.12] [clip-path:polygon(0_100%,50%_48%,100%_100%)]" />
+        <span className="absolute inset-0 z-[2] rounded-[8px] bg-[var(--c-button)] [clip-path:polygon(0_0,48%_55%,0_100%)]" />
+        <span className="absolute inset-0 z-[2] rounded-[8px] bg-[var(--c-button)] [clip-path:polygon(100%_0,52%_55%,100%_100%)]" />
+        {/* aba */}
+        <span className="jk-env-flap absolute inset-x-0 top-0 h-[58%] bg-[var(--c-button)] brightness-[1.22] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+        {/* selo */}
+        <span className="jk-env-seal absolute left-1/2 top-[58%] flex size-[72px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-[var(--c-surface)] bg-[var(--c-accent)] shadow-[0_6px_16px_rgba(0,0,0,.3),inset_0_-3px_6px_rgba(0,0,0,.2)]">
+          <img src="/brand/monograma-jk-branco.svg" alt="" className="w-8" />
+        </span>
       </span>
+
+      <span className="jk-env-text text-[12px] uppercase tracking-[.22em] text-[var(--c-muted)]">Toque para abrir</span>
     </button>
   );
 }
@@ -100,17 +124,18 @@ function Opening({ kind, title, onDone, contained }: { kind: "envelope" | "iris"
 const ANIMATIONS = `
 .jk-iris { clip-path: circle(150% at 50% 50%); transition: clip-path 1.2s cubic-bezier(.65,0,.35,1); }
 .jk-iris-open { clip-path: circle(0% at 50% 50%); }
-.jk-env { transition: opacity .5s ease .8s; }
+.jk-env { transition: opacity .45s ease .85s; }
 .jk-env-open { opacity: 0; }
-.jk-env-flap { transform-origin: top; transition: transform .7s cubic-bezier(.65,0,.35,1); }
-.jk-env-open .jk-env-flap { transform: rotateX(180deg) translateY(-2px); }
-.jk-env-seal, .jk-env-text { transition: opacity .3s ease, transform .5s ease; }
-.jk-env-open .jk-env-seal { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+.jk-env-flap { transform-origin: top; transition: transform .6s cubic-bezier(.65,0,.35,1); z-index: 3; }
+.jk-env-open .jk-env-flap { transform: rotateX(180deg); z-index: 0; }
+.jk-env-seal { transition: opacity .25s ease, transform .35s ease; z-index: 4; }
+.jk-env-open .jk-env-seal { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+.jk-env-letter { transition: transform .6s cubic-bezier(.16,1,.3,1) .4s; z-index: 1; }
+.jk-env-open .jk-env-letter { transform: translateY(-48%); }
+.jk-env-text { transition: opacity .3s ease; }
 .jk-env-open .jk-env-text { opacity: 0; }
-.jk-env-back { transition: transform .9s cubic-bezier(.65,0,.35,1) .25s; }
-.jk-env-open .jk-env-back { transform: translateY(100%); }
 @media (prefers-reduced-motion: reduce) {
-  .jk-iris, .jk-env, .jk-env-flap, .jk-env-back { transition: opacity .2s linear !important; clip-path: none !important; transform: none !important; }
+  .jk-iris, .jk-env, .jk-env-flap, .jk-env-letter, .jk-env-seal { transition: opacity .2s linear !important; clip-path: none !important; transform: none !important; }
   .jk-iris-open, .jk-env-open { opacity: 0; }
 }`;
 
@@ -300,7 +325,7 @@ function ShareInvite({ title }: { title: string }) {
   );
 }
 
-/** Confirmação de presença: "Vou" / "Não poderei ir", quem vai, observação e recado. */
+/** Confirmação de presença: "Vou" / "Não vou", quem vai, observação e recado. */
 function Rsvp({ data, token, qrSvg }: { data: InviteData; token: string | null; qrSvg: string | null }) {
   const confirmed = data.people.filter((p) => p.rsvp_status === "confirmado");
   const [editing, setEditing] = useState(!data.answered);
@@ -392,7 +417,7 @@ function Rsvp({ data, token, qrSvg }: { data: InviteData; token: string | null; 
           aria-checked={attending === true}
           onClick={() => setAttending(true)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 min-h-13 rounded-[8px] border text-[15px] font-medium transition-colors",
+            "inline-flex items-center justify-center gap-1.5 min-h-13 px-2 rounded-[8px] border text-[15px] font-medium transition-colors",
             attending === true ? "bg-[var(--c-button)] text-[var(--c-button-text)] border-transparent" : "border-[var(--c-accent)] text-[var(--c-ink)]",
           )}
         >
@@ -404,11 +429,11 @@ function Rsvp({ data, token, qrSvg }: { data: InviteData; token: string | null; 
           aria-checked={attending === false}
           onClick={() => setAttending(false)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 min-h-13 rounded-[8px] border text-[15px] font-medium transition-colors",
+            "inline-flex items-center justify-center gap-1.5 min-h-13 px-2 rounded-[8px] border text-[15px] font-medium transition-colors",
             attending === false ? "bg-[var(--c-button)] text-[var(--c-button-text)] border-transparent" : "border-[var(--c-accent)] text-[var(--c-ink)]",
           )}
         >
-          <Icon icon={X} size={18} /> Não poderei ir
+          <Icon icon={X} size={18} /> {single ? "Não vou" : "Não vamos"}
         </button>
       </div>
 

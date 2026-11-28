@@ -70,3 +70,9 @@ Perguntas extras que apareceram no plano:
 - **Etapa 5 — anexos para o cliente:** o anfitrião vê o nome dos arquivos marcados como visíveis, mas o download fica para uma etapa futura (precisa de link assinado sem login). Por ora, aparece "Peça à JK para mandar o arquivo".
 - **Etapa 5 — WhatsApp da JK** na área do anfitrião: `orgs.settings.whatsapp`; se vazio, o telefone da administradora.
 - **Etapa 5 — migração 17** colada à mão no SQL Editor.
+- **Etapa 6 — convite por grupo sem chave secreta:** `/c/<token>` usa as funções `guest_*` do banco (SECURITY DEFINER). Cada grupo (família) tem o seu link; a resposta vale para o grupo inteiro, marcando quem vai, até o limite de lugares. A JK vê na lista: visualizado, confirmados, recusados e restrições.
+- **Etapa 6 — confirmação depois do prazo:** passada a data limite, o convite continua abrindo, mas a confirmação fica fechada com o botão de WhatsApp da JK.
+- **Etapa 6 — QR de entrada:** aparece depois de confirmar (conteúdo `JKG:<id do grupo>`), para o check-in da Etapa 9.
+- **Etapa 6 — abertura:** envelope (aba abre, carta sobe) ou íris, cerca de 1 s. Com "reduzir movimento" do aparelho, só um esmaecer.
+- **Etapa 6 — prévia no WhatsApp:** imagem 1200×630 com a capa, o nome e a data, gerada no servidor e convertida para JPEG (~70 KB) com `sharp`, porque o gerador só faz PNG (~1 MB) e não lê as capas em WebP.
+- **Etapa 6 — migração 18** colada à mão no SQL Editor.
