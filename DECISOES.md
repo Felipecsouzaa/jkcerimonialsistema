@@ -83,3 +83,4 @@ Perguntas extras que apareceram no plano:
 - **Etapa 7 — e-mail:** Resend por HTTP, em lotes de 100, com a imagem do convite e um botão. Só funciona com `RESEND_API_KEY` e `EMAIL_FROM` (domínio verificado no Resend); sem isso a tela explica o que falta.
 - **Etapa 7 — serviço `sendInvite(grupo, canal)`** em `src/features/envio/send-invite.ts`: canais `whatsapp_manual`, `email` e `copia` prontos; `whatsapp_api` reservado para a API oficial.
 - **Etapa 7 — sem migração:** os campos já existiam desde a migração 5.
+- **Etapa 7 — mesma chave em todo lugar:** `TOKEN_ENCRYPTION_KEY` precisa ser igual no `.env.local` e na Vercel (os dois usam o mesmo banco). Com chaves diferentes, o link do convite não pode ser lido e o grupo vai para "Corrigir antes de enviar" com "Gerar novo link". O WhatsApp abre por `api.whatsapp.com/send` (o `wa.me` estragava emojis no WhatsApp Web).
