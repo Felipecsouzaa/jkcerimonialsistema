@@ -1,5 +1,5 @@
 import "server-only";
-import { formatDateLong } from "@/lib/dates";
+import { formatDateLong, formatTime } from "@/lib/dates";
 import { publicEnv } from "@/lib/env";
 import { emailConfigured } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,10 @@ export function inviteLinkFrom(tokenEnc: string | null): string | null {
 }
 
 /** Tudo o que a tela de Envio precisa: mensagens, grupos com telefone/e-mail e o link de cada um. */
-export async function getSendQueue(eventId: string, event: { title: string; event_date: string }): Promise<SendQueueData> {
+export async function getSendQueue(
+  eventId: string,
+  event: { title: string; event_date: string; start_time: string | null },
+): Promise<SendQueueData> {
   const supabase = await createClient();
   const [{ data: tpl }, { data: groups }] = await Promise.all([
     supabase
@@ -60,7 +63,7 @@ export async function getSendQueue(eventId: string, event: { title: string; even
   return {
     eventId,
     eventTitle: title,
-    dateLabel: formatDateLong(event.event_date),
+    dateLabel: `${formatDateLong(event.event_date)}${event.start_time ? `, às ${formatTime(event.start_time)}` : ""}`,
     messages: {
       convite: (tpl?.whatsapp_message as string | null) || DEFAULT_MESSAGES.convite,
       lembrete: (tpl?.reminder_message as string | null) || DEFAULT_MESSAGES.lembrete,

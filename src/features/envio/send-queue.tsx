@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Copy, Eye, Mail, MessageCircle, PhoneOff, Search, Send, SkipForward, Undo2 } from "lucide-react";
+import { Check, Copy, Eye, Mail, MessageCircle, PhoneOff, RefreshCw, Search, Send, SkipForward, Undo2 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, EmptyState, StatCard } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { SIDE_LABEL } from "@/features/convidados/types";
 import type { Side } from "@/features/convidados/parse";
 import { cn } from "@/lib/cn";
 import { formatPhoneBR, whatsappLink } from "@/lib/phone";
-import { markSent, saveMessages, sendEmails, undoSent } from "./actions";
+import { markSent, regenerateInviteLink, saveMessages, sendEmails, undoSent } from "./actions";
 import { DEFAULT_MESSAGES, MESSAGE_VARS, fillMessage, messageWarnings, type MessageKind } from "./message";
 import type { Channel, QueueGroup, SendQueueData } from "./types";
 
@@ -30,7 +30,7 @@ function inUniverse(g: QueueGroup, kind: MessageKind) {
 }
 
 /**
- * Fila de envio um a um pelo WhatsApp: "Enviar" abre o wa.me com a mensagem pronta,
+ * Fila de envio um a um pelo WhatsApp: "Enviar" abre o WhatsApp com a mensagem pronta,
  * marca como enviado e já mostra o próximo. Enter envia (no computador). Desfazer no aviso.
  */
 export function SendQueue({ data }: { data: SendQueueData }) {
@@ -49,13 +49,15 @@ export function SendQueue({ data }: { data: SendQueueData }) {
   const needle = q.trim().toLowerCase();
   const matches = (g: QueueGroup) => (!side || g.side === side) && (!needle || g.name.toLowerCase().includes(needle));
 
-  const universe = groups.filter((g) => inUniverse(g, kind) && g.phone && matches(g));
-  const waiting = groups.filter((g) => inMode(g, kind) && g.phone && matches(g) && !history.some((h) => h.kind === kind && h.group.id === g.id));
+  const ready = (g: QueueGroup) => !!g.phone && !!g.link;
+  const universe = groups.filter((g) => inUniverse(g, kind) && ready(g) && matches(g));
+  const waiting = groups.filter((g) => inMode(g, kind) && ready(g) && matches(g) && !history.some((h) => h.kind === kind && h.group.id === g.id));
   // Os pulados vão para o fim.
   const queue = [...waiting.filter((g) => !skipped.includes(g.id)), ...waiting.filter((g) => skipped.includes(g.id))];
   const current = queue[0] ?? null;
   const position = universe.length - queue.length + 1;
-  const noPhone = groups.filter((g) => !g.phone && inMode(g, kind));
+  // Sem telefone ou sem link (link ilegível): não entram na fila, para nunca sair mensagem sem link.
+  const toFix = groups.filter((g) => !ready(g) && inMode(g, kind));
 
   const stats = {
     total: groups.length,
@@ -109,10 +111,22 @@ export function SendQueue({ data }: { data: SendQueueData }) {
   }
 
   function send(g: QueueGroup) {
-    if (!g.phone) return;
+    if (!g.phone || !g.link) return;
     // Abre já no clique (senão o navegador bloqueia a janela). No celular abre o app do WhatsApp.
     window.open(whatsappLink(g.phone, textFor(g)), "_blank", "noopener");
     record(g, "whatsapp_manual");
+  }
+
+  function newLink(g: QueueGroup) {
+    start(async () => {
+      const r = await regenerateInviteLink(data.eventId, g.id);
+      if (r.error || !r.link) {
+        toast({ title: r.error ?? "Não foi possível gerar o link.", tone: "error" });
+        return;
+      }
+      setGroups((all) => all.map((x) => (x.id === g.id ? { ...x, link: r.link as string } : x)));
+      toast({ title: `Novo link gerado para ${g.name}` });
+    });
   }
 
   async function copyLink(g: QueueGroup, withMessage: boolean) {
@@ -250,11 +264,11 @@ export function SendQueue({ data }: { data: SendQueueData }) {
             </Card>
           ) : null}
 
-          {noPhone.length ? (
+          {toFix.length ? (
             <Card>
               <CardHeader
-                title={`Corrigir antes de enviar (${noPhone.length})`}
-                description="Sem telefone válido. Corrija na lista de convidados ou copie o link para mandar por outro meio."
+                title={`Corrigir antes de enviar (${toFix.length})`}
+                description="Sem telefone válido: corrija na lista de convidados ou copie o link. Sem link: gere um novo."
                 actions={
                   <Link href={`/eventos/${data.eventId}/convidados`} className="text-sm font-medium text-jk underline underline-offset-2 shrink-0">
                     Abrir convidados
@@ -262,12 +276,21 @@ export function SendQueue({ data }: { data: SendQueueData }) {
                 }
               />
               <ul className="divide-y divide-line border-t border-line">
-                {noPhone.map((g) => (
+                {toFix.map((g) => (
                   <li key={g.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
-                    <span className="truncate text-sm text-ink">{g.name}</span>
-                    <Button variant="ghost" onClick={() => copyLink(g, false)} disabled={!g.link}>
-                      <Icon icon={Copy} size={16} /> Copiar link
-                    </Button>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm text-ink">{g.name}</span>
+                      <span className="block text-xs text-ink-mute">{!g.link ? "Link do convite indisponível" : "Sem telefone válido"}</span>
+                    </span>
+                    {g.link ? (
+                      <Button variant="ghost" onClick={() => copyLink(g, false)}>
+                        <Icon icon={Copy} size={16} /> Copiar link
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" onClick={() => newLink(g)}>
+                        <Icon icon={RefreshCw} size={16} /> Gerar novo link
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>

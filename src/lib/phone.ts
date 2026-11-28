@@ -28,8 +28,11 @@ export function formatPhoneBR(e164: string | null | undefined): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
 }
 
-/** Link do WhatsApp com mensagem pronta. */
+/**
+ * Link do WhatsApp com mensagem pronta. Usamos api.whatsapp.com/send e não wa.me:
+ * o redirecionamento do wa.me estraga emojis no WhatsApp Web (viram "�").
+ */
 export function whatsappLink(e164: string, text?: string): string {
   const number = e164.replace(/\D/g, "");
-  return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+  return `https://api.whatsapp.com/send?phone=${number}${text ? `&text=${encodeURIComponent(text)}` : ""}`;
 }

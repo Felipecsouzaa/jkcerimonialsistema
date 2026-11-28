@@ -16,9 +16,9 @@ export type MessageVars = {
 
 export const DEFAULT_MESSAGES: Record<MessageKind, string> = {
   convite:
-    "Olá, {nome_grupo}! 💌\n\nVocês estão convidados para {nome_evento}, no dia {data}.\n\nO convite e a confirmação de presença estão aqui:\n{link}\n\nCom carinho,\nJK Cerimonial",
+    "Olá, {nome_grupo}! 💌\n\nVocês são nossos convidados para *{nome_evento}*.\n📅 {data}\n\nToque no link para abrir o convite e confirmar a presença:\n{link}\n\nCom carinho,\nJK Cerimonial",
   lembrete:
-    "Olá, {nome_grupo}! Passando para lembrar de confirmar a presença em {nome_evento} ({data}). Leva menos de um minuto:\n{link}\n\nObrigada!\nJK Cerimonial",
+    "Olá, {nome_grupo}! 😊\n\nPassando para lembrar de confirmar a presença em *{nome_evento}* ({data}). Leva menos de um minuto:\n{link}\n\nObrigada!\nJK Cerimonial",
 };
 
 /** Troca as variáveis pelos valores. Variável desconhecida fica como está. */

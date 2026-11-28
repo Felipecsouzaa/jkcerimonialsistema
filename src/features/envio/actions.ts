@@ -5,7 +5,9 @@ import { z } from "zod";
 import { getEvent } from "@/features/eventos/queries";
 import { logActivity } from "@/lib/activity";
 import { requireProfile } from "@/lib/auth";
+import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { newStoredToken, toBytea } from "@/lib/tokens";
 import { DEFAULT_MESSAGES, type MessageKind } from "./message";
 import { getSendQueue } from "./queries";
 import { sendInvite, sendInvites, type SendTarget } from "./send-invite";
@@ -145,4 +147,24 @@ export async function sendEmails(eventId: string, kind: MessageKind): Promise<{ 
   revalidatePath(`/eventos/${eventId}/envio`);
   const firstError = results.find((r) => !r.ok);
   return { sent, failed: results.length - sent, error: firstError && !firstError.ok && !sent ? firstError.error : undefined };
+}
+
+/**
+ * Gera um novo link para o grupo quando o atual não pode ser lido (por exemplo, se a chave
+ * TOKEN_ENCRYPTION_KEY mudou). O link antigo deixa de funcionar.
+ */
+export async function regenerateInviteLink(eventId: string, groupId: string): Promise<{ error?: string; link?: string }> {
+  const profile = await requireProfile(["admin"]);
+  const t = newStoredToken();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("guest_groups")
+    .update({ token_hash: toBytea(t.hash), token_enc: toBytea(t.enc) })
+    .eq("id", groupId)
+    .eq("event_id", eventId)
+    .select("name")
+    .maybeSingle();
+  if (error || !data) return { error: "Não foi possível gerar o link." };
+  await logActivity(supabase, profile, { eventId, action: "envio.novo_link", entity: "guest_group", entityId: groupId, data: { grupo: data.name } });
+  return { link: `${publicEnv.appUrl.replace(/\/$/, "")}/c/${t.token}` };
 }

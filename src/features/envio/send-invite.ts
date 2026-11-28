@@ -8,7 +8,7 @@ import type { Channel } from "./types";
 
 /**
  * Serviço único de envio. Hoje:
- * - `whatsapp_manual`: o navegador abre o wa.me; aqui só registramos o envio e devolvemos o link;
+ * - `whatsapp_manual`: o navegador abre o WhatsApp; aqui só registramos o envio e devolvemos o link;
  * - `email`: envia pelo Resend e registra;
  * - `copia`: a JK copiou o link para mandar por outro meio; só registra.
  * `whatsapp_api` (API oficial da Meta) entra numa fase futura sem mudar quem chama.

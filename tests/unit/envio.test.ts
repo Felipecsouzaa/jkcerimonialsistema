@@ -26,7 +26,7 @@ describe("mensagens de envio", () => {
 
   it("monta o link do WhatsApp com a mensagem codificada", () => {
     const url = whatsappLink("+5598988887777", fillMessage(DEFAULT_MESSAGES.convite, vars));
-    expect(url.startsWith("https://wa.me/5598988887777?text=")).toBe(true);
+    expect(url.startsWith("https://api.whatsapp.com/send?phone=5598988887777&text=")).toBe(true);
     expect(decodeURIComponent(url.split("text=")[1])).toContain("Família Souza");
   });
 

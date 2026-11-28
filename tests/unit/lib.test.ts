@@ -22,7 +22,7 @@ describe("telefone", () => {
   it("formata e monta o link do WhatsApp", () => {
     expect(formatPhoneBR("+5598988887777")).toBe("(98) 98888-7777");
     expect(whatsappLink("+5598988887777", "Olá & bem-vindos")).toBe(
-      "https://wa.me/5598988887777?text=Ol%C3%A1%20%26%20bem-vindos",
+      "https://api.whatsapp.com/send?phone=5598988887777&text=Ol%C3%A1%20%26%20bem-vindos",
     );
   });
 });
