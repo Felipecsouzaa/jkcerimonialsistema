@@ -59,8 +59,9 @@ export default async function ResumoPage({ params, searchParams }: PageProps<"/e
 
   // Para oferecer o planejamento ao marcar "contratado".
   const supabase = await createClient();
-  const [{ count: taskCount }, { data: tpls }] = await Promise.all([
+  const [{ count: taskCount }, { count: kids }, { data: tpls }] = await Promise.all([
     supabase.from("event_tasks").select("id", { count: "exact", head: true }).eq("event_id", id),
+    supabase.from("guests").select("id", { count: "exact", head: true }).eq("event_id", id).neq("age_range", "adulto"),
     isAdmin
       ? supabase.from("plan_templates").select("id, name, event_type, plan_template_items(count)").eq("active", true)
       : Promise.resolve({ data: [] as never[] }),
@@ -87,7 +88,7 @@ export default async function ResumoPage({ params, searchParams }: PageProps<"/e
           <StatCard label="Convidados" value={c.total} icon={Users} detail={event.guest_limit ? `limite ${event.guest_limit}` : undefined} />
           <StatCard label="Confirmados" value={c.confirmed} icon={UserCheck} />
           <StatCard label="Pendentes" value={c.pending} icon={Hourglass} />
-          <StatCard label="Crianças" value="—" icon={Baby} detail="na Etapa 4" />
+          <StatCard label="Crianças" value={kids ?? 0} icon={Baby} />
         </div>
         {c.total ? (
           <Card className="p-5">

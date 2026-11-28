@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { Card, EmptyState } from "@/components/ui/card";
+import { notFound } from "next/navigation";
+import { getEvent } from "@/features/eventos/queries";
+import { GuestsView } from "@/features/convidados/guests-view";
+import { getGuestGroups } from "@/features/convidados/queries";
 import { requireProfile } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Convidados" };
 
-export default async function Page() {
+export default async function ConvidadosPage({ params }: PageProps<"/eventos/[id]/convidados">) {
+  const { id } = await params;
   await requireProfile(["admin"]);
-  return (
-    <Card>
-      <EmptyState title="Convidados chega em breve">
-        Grupos, pessoas, importação de planilha e lista colada.
-        <span className="block mt-2 text-xs uppercase tracking-[.08em] text-forest-deep">Etapa 4</span>
-      </EmptyState>
-    </Card>
-  );
+  const event = await getEvent(id);
+  if (!event) notFound();
+  const groups = await getGuestGroups(id);
+  return <GuestsView eventId={id} groups={groups} guestLimit={event.guest_limit} />;
 }
