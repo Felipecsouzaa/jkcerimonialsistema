@@ -163,3 +163,56 @@ describe("planejamento", () => {
     });
   });
 });
+
+describe("etapa 3: uploads, log e contagens", () => {
+  const capa = (eventId: string) => `${IDS.org}/${eventId}/capa-1-1600.webp`;
+
+  it("equipe escalada envia a capa do evento dela, mas não de outro", async () => {
+    await asUser(db, EQUIPE, async () => {
+      await db.query(`insert into storage.objects (bucket_id, name) values ('event-public', $1)`, [capa(IDS.casamento)]);
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('event-public', $1)`, [capa(IDS.quinze)]),
+      ).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  it("caminho de outra org é recusado mesmo para a admin", async () => {
+    await asUser(db, IDS.admin, async () => {
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('event-public', $1)`, [
+          `${OUTRA_ORG}/${IDS.casamento}/x.webp`,
+        ]),
+      ).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  it("usuário registra a própria ação no log, não a de outra pessoa", async () => {
+    await asUser(db, IDS.admin, async () => {
+      await db.query(
+        `insert into public.activity_log (org_id, event_id, actor_type, actor_profile, action)
+         values ($1, $2, 'admin', auth.uid(), 'evento.editado')`,
+        [IDS.org, IDS.casamento],
+      );
+      await expect(
+        db.query(
+          `insert into public.activity_log (org_id, event_id, actor_type, actor_profile, action)
+           values ($1, $2, 'admin', $3, 'evento.editado')`,
+          [IDS.org, IDS.casamento, EQUIPE],
+        ),
+      ).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  it("conta confirmações só dos eventos visíveis", async () => {
+    const all = `array['${IDS.casamento}','${IDS.quinze}']::uuid[]`;
+    await asUser(db, IDS.admin, async () => {
+      const r = await db.query<{ confirmed: number; pending: number }>(
+        `select confirmed, pending from public.event_rsvp_counts(${all})`,
+      );
+      expect(r.rows).toEqual([{ confirmed: 1, pending: 1 }]);
+    });
+    await asUser(db, PARCEIRO, async () => {
+      expect(await count(`select * from public.event_rsvp_counts(${all})`)).toBe(0);
+    });
+  });
+});

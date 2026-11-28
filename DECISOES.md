@@ -26,7 +26,7 @@ Perguntas extras que apareceram no plano:
 
 | # | Pergunta | Resposta | Status |
 |---|---|---|---|
-| 13 | A equipe pode editar dados do evento (horário, local, status) ou só a admin? | | ⏳ |
+| 13 | A equipe pode editar dados do evento (horário, local, status) ou só a admin? | Provisório (Etapa 3): só a admin edita; a equipe escalada vê. Fácil de mudar. | ⏳ |
 | 14 | A equipe pode cadastrar fornecedores no catálogo, ou só a admin? | | ⏳ |
 | 15 | Qual WhatsApp da JK aparece como "contato da cerimonialista" no link do fornecedor: o dela ou o da pessoa escalada? | | ⏳ |
 
@@ -56,3 +56,5 @@ Perguntas extras que apareceram no plano:
 - **Tailwind 4:** os tokens da marca ficam no `@theme` de `src/app/globals.css`, não num `tailwind.config` (o Tailwind 4 não usa mais esse arquivo).
 - **Testes do banco sem Docker:** `tests/db` roda as migrações e o seed num Postgres em memória (PGlite), com um esboço mínimo do Supabase (auth.uid, papéis, storage), e verifica as regras de RLS.
 - **Texto do âmbar e da terracota:** sobre fundo claro, os textos usam tons mais escuros (`#7A5A17`, `#93412B`) para passar no AA. As cores do prompt ficam nos ícones e nas bordas.
+- **Etapa 3 — capa do evento:** o navegador reduz a foto (WebP 1600 px e 400 px) e envia direto ao Storage com a sessão do usuário. Assim não há o limite de 4,5 MB da Vercel nem dependência da chave secreta. O original fica no bucket privado.
+- **Etapa 3 — migração 14** foi colada à mão no SQL Editor (está na lista de `scripts/ci/bootstrap-historico.sh`).
