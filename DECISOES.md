@@ -76,3 +76,10 @@ Perguntas extras que apareceram no plano:
 - **Etapa 6 — abertura:** envelope (aba abre, carta sobe) ou íris, cerca de 1 s. Com "reduzir movimento" do aparelho, só um esmaecer.
 - **Etapa 6 — prévia no WhatsApp:** imagem 1200×630 com a capa, o nome e a data, gerada no servidor e convertida para JPEG (~70 KB) com `sharp`, porque o gerador só faz PNG (~1 MB) e não lê as capas em WebP.
 - **Etapa 6 — migração 18** colada à mão no SQL Editor.
+- **Etapa 7 — fila do WhatsApp:** "Enviar" abre o `wa.me` com a mensagem pronta no mesmo clique (senão o navegador bloqueia) e marca como enviado na hora; o aviso e a lista "Enviados agora" têm **Desfazer**. Enter envia e passa ao próximo (no computador). "Pular" manda o grupo para o fim da fila.
+- **Etapa 7 — telefone usado:** o do contato do grupo; se não houver, o da primeira pessoa com telefone. Sem nenhum, o grupo vai para "Corrigir antes de enviar" (com "Copiar link").
+- **Etapa 7 — lembretes:** mesma fila, com os grupos já enviados que ainda têm alguém sem resposta; grava `reminded_at`.
+- **Etapa 7 — mensagens:** padrão do sistema enquanto a JK não editar (gravamos vazio quando o texto é igual ao padrão). Variáveis `{nome_grupo}`, `{nome_evento}`, `{data}` (por extenso) e `{link}` (convite individual; o link do site do evento entra na Etapa 8).
+- **Etapa 7 — e-mail:** Resend por HTTP, em lotes de 100, com a imagem do convite e um botão. Só funciona com `RESEND_API_KEY` e `EMAIL_FROM` (domínio verificado no Resend); sem isso a tela explica o que falta.
+- **Etapa 7 — serviço `sendInvite(grupo, canal)`** em `src/features/envio/send-invite.ts`: canais `whatsapp_manual`, `email` e `copia` prontos; `whatsapp_api` reservado para a API oficial.
+- **Etapa 7 — sem migração:** os campos já existiam desde a migração 5.

@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { Card, EmptyState } from "@/components/ui/card";
+import { notFound } from "next/navigation";
+import { getSendQueue } from "@/features/envio/queries";
+import { SendQueue } from "@/features/envio/send-queue";
+import { getEvent } from "@/features/eventos/queries";
 import { requireProfile } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Envio" };
 
-export default async function Page() {
+export default async function EnvioPage({ params }: PageProps<"/eventos/[id]/envio">) {
+  const { id } = await params;
   await requireProfile(["admin"]);
-  return (
-    <Card>
-      <EmptyState title="Envio chega em breve">
-        Fila do WhatsApp, um a um, e lembretes.
-        <span className="block mt-2 text-xs uppercase tracking-[.08em] text-forest-deep">Etapa 7</span>
-      </EmptyState>
-    </Card>
-  );
+  const event = await getEvent(id);
+  if (!event) notFound();
+  const data = await getSendQueue(id, event);
+  return <SendQueue data={data} />;
 }
